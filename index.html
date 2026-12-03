@@ -1,1 +1,43 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2026 메모리 특허 주간 요약</title>
+  <style>
+    body { font-family: sans-serif; max-width: 800px; margin: 40px auto; padding: 0 16px; background: #f7f8fa; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+    .meta { color: #555; font-size: 14px; margin-bottom: 8px; }
+    pre { white-space: pre-wrap; font-family: inherit; line-height: 1.6; margin: 0; }
+  </style>
+</head>
+<body>
+  <h1>2026 메모리 특허 주간 요약</h1>
+  <div id="list">불러오는 중...</div>
 
+  <script>
+    fetch("./data/2026/patents.json")
+      .then((res) => {
+        if (!res.ok) throw new Error("patents.json 파일을 찾을 수 없습니다.");
+        return res.json();
+      })
+      .then((items) => {
+        const container = document.getElementById("list");
+        if (!Array.isArray(items) || items.length === 0) {
+          container.innerHTML = "<p>아직 저장된 특허 요약이 없습니다.</p>";
+          return;
+        }
+        container.innerHTML = items.reverse().map((item) => `
+          <div class="card">
+            <div class="meta">${item.date || ""} | ${item.company || ""} | ${item.patent_id || ""}</div>
+            <h3>${item.title || ""}</h3>
+            <pre>${item.summary || ""}</pre>
+          </div>
+        `).join("");
+      })
+      .catch((err) => {
+        document.getElementById("list").innerHTML = `<p style="color:#c00;">오류: ${err.message}</p>`;
+      });
+  </script>
+</body>
+</html>
