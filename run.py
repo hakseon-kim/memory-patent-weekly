@@ -18,39 +18,47 @@ sample_patents = [
 ]
 
 client = genai.Client()
+
+
+def pick_available_model() -> str:
+    preferred = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash-lite"]
+    available_names = []
+    for m in client.models.list():
+        name = getattr(m, "name", "")
+        short_name = name.replace("models/", "")
+        if "gemini" in short_name and "embedding" not in short_name and "image" not in short_name and "audio" not in short_name:
+            available_names.append(short_name)
+
+    print("조회된 Gemini 모델 목록:", available_names[:10])
+    for p in preferred:
+        if p in available_names:
+            return p
+    if available_names:
+        return available_names[0]
+    raise RuntimeError("사용 가능한 Gemini 모델을 찾지 못했습니다.")
+
+
+model_name = pick_available_model()
+print("선택된 모델:", model_name)
+
 existing_data = json.loads(DATA_PATH.read_text(encoding="utf-8")) if DATA_PATH.exists() else []
 existing_ids = {item["patent_id"] for item in existing_data}
-
-
-def summarize_with_retry(prompt: str) -> str:
-    models = ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
-    last_error = None
-    for model_name in models:
-        for attempt in range(3):
-            try:
-                res = client.models.generate_content(model=model_name, contents=prompt)
-                return (res.text or "").strip()
-            except Exception as e:
-                last_error = e
-                print(f"[{model_name}] 시도 {attempt + 1} 실패: {e}")
-                time.sleep(10)
-    raise RuntimeError(f"모든 모델 재시도 실패: {last_error}")
-
 
 for patent in sample_patents:
     if patent["patent_id"] in existing_ids:
         continue
-    summary_text = summarize_with_retry(
-        f"다음 메모리 특허를 한국어로 3줄 요약해줘: {patent['title']} - {patent['abstract']}"
+    res = client.models.generate_content(
+        model=model_name,
+        contents=f"다음 메모리 특허를 한국어로 3줄 요약해줘: {patent['title']} - {patent['abstract']}",
     )
     existing_data.append({
         "date": today_str,
         "patent_id": patent["patent_id"],
         "company": patent["company"],
         "title": patent["title"],
-        "summary": summary_text,
+        "summary": (res.text or "").strip(),
     })
-    time.sleep(5)
+    time.sleep(3)
 
 DATA_PATH.parent.mkdir(parents=True, exist_ok=True)
 DATA_PATH.write_text(json.dumps(existing_data, ensure_ascii=False, indent=2), encoding="utf-8")
